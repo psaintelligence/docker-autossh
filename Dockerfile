@@ -27,7 +27,7 @@ ARG BUILD_DATE="unknown"
 # Standard OCI image labels
 # https://github.com/opencontainers/image-spec/blob/main/annotations.md
 LABEL org.opencontainers.image.title="Docker AutoSSH" \
-      org.opencontainers.image.description="AutoSSH container image with optional PRE_COMMAND environment variable injection" \
+      org.opencontainers.image.description="AutoSSH container image with optional ENTRYPOINT_EXEC environment variable injection" \
       org.opencontainers.image.authors="Nicholas de Jong <ndejong@threatpatrols.com>" \
       org.opencontainers.image.source="https://github.com/threatpatrols/docker-autossh" \
       org.opencontainers.image.url="https://github.com/threatpatrols/docker-autossh" \

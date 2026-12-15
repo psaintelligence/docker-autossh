@@ -84,13 +84,13 @@ jobs:
           docker run --rm autossh:test ip -V
           docker run --rm autossh:test ping -V
 
-          # PRE_COMMAND natural sorting, multiline, and case-insensitive base64 redaction
+          # ENTRYPOINT_EXEC natural sorting, multiline, and case-insensitive base64 redaction
           output="$(docker run --rm \
-            -e PRE_COMMAND_10='echo tenth' \
-            -e PRE_COMMAND_2='echo second' \
-            -e PRE_COMMAND_1=$'echo first-1\necho first-2' \
-            -e PRE_COMMAND_3='echo c2VjcmV0 | base64 -d >/dev/null' \
-            -e PRE_COMMAND_4='echo BASE64_TEST >/dev/null' \
+            -e ENTRYPOINT_EXEC_10='echo tenth' \
+            -e ENTRYPOINT_EXEC_2='echo second' \
+            -e ENTRYPOINT_EXEC_1=$'echo first-1\necho first-2' \
+            -e ENTRYPOINT_EXEC_3='echo c2VjcmV0 | base64 -d >/dev/null' \
+            -e ENTRYPOINT_EXEC_4='echo BASE64_TEST >/dev/null' \
             autossh:test echo main-ok)"
           echo "${output}"
           grep -q "first-1" <<< "${output}"
@@ -99,6 +99,14 @@ jobs:
           grep -q "main-ok" <<< "${output}"
           ! grep -q "c2VjcmV0" <<< "${output}"
           ! grep -q "BASE64_TEST" <<< "${output}"
+
+          # Legacy PRE_COMMAND backwards compatibility
+          legacy_output="$(docker run --rm \
+            -e PRE_COMMAND_01='echo legacy-ok' \
+            autossh:test echo main-ok)"
+          echo "${legacy_output}"
+          grep -q "deprecated: use ENTRYPOINT_EXEC_\*" <<< "${legacy_output}"
+          grep -q "legacy-ok" <<< "${legacy_output}"
 
           # Verify main command runs as PID 1 via exec
           pid="$(docker run --rm autossh:test bash -c 'echo $$')"

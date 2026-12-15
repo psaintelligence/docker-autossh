@@ -1,6 +1,15 @@
 # Docker AutoSSH
 
-Minimal Debian-based [AutoSSH](https://www.harding.motd.ca/autossh/) container image with optional `PRE_COMMAND` environment variable injection and networking utilities (`iproute2`, `iputils-ping`).
+Minimal Debian-based [AutoSSH](https://www.harding.motd.ca/autossh/) container image with optional `ENTRYPOINT_EXEC_*` environment variable command injection and networking utilities (`iproute2`, `iputils-ping`).
+
+## Container Images
+
+Published multi-arch (`linux/amd64`, `linux/arm64`) images are available from both registries:
+
+| Registry | Package Page | Pull Command |
+| --- | --- | --- |
+| **GitHub Container Registry** | https://github.com/threatpatrols/docker-autossh/pkgs/container/autossh | `docker pull ghcr.io/threatpatrols/autossh:latest` |
+| **Docker Hub** | https://hub.docker.com/r/threatpatrols/autossh | `docker pull threatpatrols/autossh:latest` |
 
 ## Included Packages
 
@@ -24,20 +33,22 @@ docker run --rm \
   user@example.com
 ```
 
-### Pre-Command Injection
+### Entrypoint Command Injection (`ENTRYPOINT_EXEC_*`)
 
-Environment variables with the prefix `PRE_COMMAND` are sorted in natural version order (`LC_ALL=C sort -V`) and executed via `bash -c` before the main command is started with `exec` (so the main process runs as PID 1 and handles signals cleanly).
+Environment variables with the prefix `ENTRYPOINT_EXEC` are sorted in natural version order (`LC_ALL=C sort -V`) and executed via `bash -c` before the main command is started with `exec` (so the main process runs as PID 1 and handles signals cleanly).
 
 Commands containing `base64` (case-insensitive) are redacted in container logs to avoid leaking encoded secrets or keys.
 
-> **Warning:** Only use `PRE_COMMAND*` in trusted environments—it executes arbitrary shell commands inside the container.
+> **Warning:** Only use `ENTRYPOINT_EXEC_*` in trusted environments—it executes arbitrary shell commands inside the container.
+
+> **Backwards compatibility:** Legacy `PRE_COMMAND_*` environment variables are still supported and executed after `ENTRYPOINT_EXEC_*` with a deprecation notice in logs.
 
 ```shell
 docker run --rm \
   --cap-add=NET_ADMIN \
-  -e PRE_COMMAND_01='ip route add 10.10.10.0/24 via 172.17.10.1' \
-  -e PRE_COMMAND_02='ip route show' \
-  -e PRE_COMMAND_03='ping -c5 10.10.10.10' \
+  -e ENTRYPOINT_EXEC_01='ip route add 10.10.10.0/24 via 172.17.10.1' \
+  -e ENTRYPOINT_EXEC_02='ip route show' \
+  -e ENTRYPOINT_EXEC_03='ping -c5 10.10.10.10' \
   ghcr.io/threatpatrols/autossh -M 0 -T user@10.10.10.10
 ```
 
@@ -90,8 +101,8 @@ docker build \
 ## Source / Registries
 
 - Source: https://github.com/threatpatrols/docker-autossh
-- GitHub Container Registry: `ghcr.io/threatpatrols/autossh`
-- Docker Hub: https://hub.docker.com/r/threatpatrols/autossh
+- GitHub Container Registry: https://github.com/threatpatrols/docker-autossh/pkgs/container/autossh (`ghcr.io/threatpatrols/autossh`)
+- Docker Hub: https://hub.docker.com/r/threatpatrols/autossh (`threatpatrols/autossh`)
 
 ## AutoSSH Project
 
