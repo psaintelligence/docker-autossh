@@ -1,26 +1,100 @@
-# Autossh With Pre-command Injection
+# Docker AutoSSH
+
+Minimal Debian-based [AutoSSH](https://www.harding.motd.ca/autossh/) container image with optional `PRE_COMMAND` environment variable injection and networking utilities (`iproute2`, `iputils-ping`).
+
+## Included Packages
+
+- `autossh` (and `openssh-client`)
+- `iproute2` (`ip`)
+- `iputils-ping` (`ping`)
 
 ## Usage
 
-Env-vars with prefix `PRE_COMMAND` are sorted and used to inject commands before autossh is invoked.
+### Basic Tunnel
 
-NB: you'll need to be _really_ sure you want to inject arbitrary shell commands like this!
-
+Arguments starting with `-` are automatically passed to `autossh`, or you can specify `autossh` (or any other command such as `ssh` or `bash`) explicitly.
 
 ```shell
-docker run \
-  --cap-add=NET_ADMIN \
-  -e PRE_COMMAND_03='ping -c5 10.10.10.10' \
-  -e PRE_COMMAND_02='ip route show' \
-  -e PRE_COMMAND_01='ip route add 10.10.10.0/24 via 172.17.10.1' \
-  threatpatrols/autossh -T user@10.10.10.10
+docker run --rm \
+  -e AUTOSSH_GATETIME=0 \
+  -v ~/.ssh/id_ed25519:/root/.ssh/id_ed25519:ro \
+  ghcr.io/threatpatrols/autossh \
+  -M 0 -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+  -L 0.0.0.0:8080:127.0.0.1:80 \
+  user@example.com
 ```
 
-## Source / Repo
-* source: https://github.com/threatpatrols/docker-autossh
-* repo: https://hub.docker.com/r/threatpatrols/autossh
+### Pre-Command Injection
+
+Environment variables with the prefix `PRE_COMMAND` are sorted in natural version order (`LC_ALL=C sort -V`) and executed via `bash -c` before the main command is started with `exec` (so the main process runs as PID 1 and handles signals cleanly).
+
+Commands containing `base64` (case-insensitive) are redacted in container logs to avoid leaking encoded secrets or keys.
+
+> **Warning:** Only use `PRE_COMMAND*` in trusted environments—it executes arbitrary shell commands inside the container.
+
+```shell
+docker run --rm \
+  --cap-add=NET_ADMIN \
+  -e PRE_COMMAND_01='ip route add 10.10.10.0/24 via 172.17.10.1' \
+  -e PRE_COMMAND_02='ip route show' \
+  -e PRE_COMMAND_03='ping -c5 10.10.10.10' \
+  ghcr.io/threatpatrols/autossh -M 0 -T user@10.10.10.10
+```
+
+### Docker Compose Example
+
+```yaml
+services:
+  autossh:
+    image: ghcr.io/threatpatrols/autossh:latest
+    restart: unless-stopped
+    environment:
+      AUTOSSH_GATETIME: "0"
+    volumes:
+      - ./id_ed25519:/root/.ssh/id_ed25519:ro
+      - ./known_hosts:/root/.ssh/known_hosts:ro
+    ports:
+      - "8080:8080"
+    command:
+      - "-M"
+      - "0"
+      - "-N"
+      - "-o"
+      - "ServerAliveInterval=30"
+      - "-o"
+      - "ServerAliveCountMax=3"
+      - "-L"
+      - "0.0.0.0:8080:127.0.0.1:80"
+      - "user@example.com"
+```
+
+### Useful `AUTOSSH_*` Environment Variables
+
+| Variable | Description |
+| --- | --- |
+| `AUTOSSH_GATETIME` | Seconds `ssh` must stay up before first connection is considered successful. Set to `0` in containers so `autossh` keeps retrying on initial failure. |
+| `AUTOSSH_PORT` | Monitoring port (`0` disables monitoring port in favor of SSH `ServerAliveInterval`). |
+| `AUTOSSH_POLL` | Connection poll interval in seconds (default `600`). |
+| `AUTOSSH_LOGLEVEL` | Syslog level (`0`–`7`). |
+
+## Building Locally
+
+```shell
+docker build \
+  --build-arg COMMIT_REF=local \
+  --build-arg COMMIT_HASH="$(git rev-parse --short HEAD)" \
+  --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  -t ghcr.io/threatpatrols/autossh:local .
+```
+
+## Source / Registries
+
+- Source: https://github.com/threatpatrols/docker-autossh
+- GitHub Container Registry: `ghcr.io/threatpatrols/autossh`
+- Docker Hub: https://hub.docker.com/r/threatpatrols/autossh
 
 ## AutoSSH Project
-* project: https://www.harding.motd.ca/autossh/
-* docs: https://www.harding.motd.ca/autossh/README.txt
-* Source: https://github.com/Autossh/autossh
+
+- Project: https://www.harding.motd.ca/autossh/
+- Docs: https://www.harding.motd.ca/autossh/README.txt
+- Source: https://github.com/Autossh/autossh

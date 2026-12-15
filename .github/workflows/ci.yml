@@ -1,0 +1,183 @@
+name: CI / Publish
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    tags:
+      - "v*.*.*"
+      - "[0-9]*.[0-9]*.[0-9]*"
+  pull_request:
+    branches:
+      - main
+      - dev
+  schedule:
+    # Weekly rebuild to pick up base image security updates
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+env:
+  IMAGE_NAME: autossh
+  PLATFORMS: linux/amd64,linux/arm64
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: ShellCheck entrypoint.sh
+        run: shellcheck entrypoint.sh
+
+      - name: Hadolint Dockerfile
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+
+  test:
+    name: Smoke Test
+    needs: lint
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build test image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: autossh:test
+          build-args: |
+            COMMIT_REF=${{ github.ref_name }}
+            COMMIT_HASH=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || 'unknown' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run smoke tests
+        run: |
+          set -euo pipefail
+
+          # Default CMD and flag shorthand
+          docker run --rm autossh:test
+          docker run --rm autossh:test -V
+
+          # Included utilities
+          docker run --rm autossh:test ssh -V
+          docker run --rm autossh:test ip -V
+          docker run --rm autossh:test ping -V
+
+          # PRE_COMMAND natural sorting, multiline, and case-insensitive base64 redaction
+          output="$(docker run --rm \
+            -e PRE_COMMAND_10='echo tenth' \
+            -e PRE_COMMAND_2='echo second' \
+            -e PRE_COMMAND_1=$'echo first-1\necho first-2' \
+            -e PRE_COMMAND_3='echo c2VjcmV0 | base64 -d >/dev/null' \
+            -e PRE_COMMAND_4='echo BASE64_TEST >/dev/null' \
+            autossh:test echo main-ok)"
+          echo "${output}"
+          grep -q "first-1" <<< "${output}"
+          grep -q "first-2" <<< "${output}"
+          grep -q "command redacted because 'base64' found" <<< "${output}"
+          grep -q "main-ok" <<< "${output}"
+          ! grep -q "c2VjcmV0" <<< "${output}"
+          ! grep -q "BASE64_TEST" <<< "${output}"
+
+          # Verify main command runs as PID 1 via exec
+          pid="$(docker run --rm autossh:test bash -c 'echo $$')"
+          test "${pid}" = "1"
+
+  publish:
+    name: Build & Publish
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub (optional)
+        if: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Determine target image repositories
+        id: repos
+        env:
+          OWNER: ${{ github.repository_owner }}
+          HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USERNAME != '' && secrets.DOCKERHUB_TOKEN != '' }}
+          DOCKERHUB_USER: ${{ secrets.DOCKERHUB_USERNAME }}
+        run: |
+          {
+            echo "images<<EOF"
+            echo "ghcr.io/${OWNER}/${IMAGE_NAME}"
+            if [[ "${HAS_DOCKERHUB}" == "true" ]]; then
+              echo "docker.io/${DOCKERHUB_USER}/${IMAGE_NAME}"
+            fi
+            echo "EOF"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.repos.outputs.images }}
+          tags: |
+            type=ref,event=branch
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+
+      - name: Build and push multi-arch image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ env.PLATFORMS }}
+          pull: true
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            COMMIT_REF=${{ github.ref_name }}
+            COMMIT_HASH=${{ github.sha }}
+            BUILD_DATE=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true
+          sbom: true
