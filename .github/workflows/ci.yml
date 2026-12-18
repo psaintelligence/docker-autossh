@@ -35,31 +35,34 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: ShellCheck entrypoint.sh
-        run: shellcheck entrypoint.sh
+      - name: ShellCheck scripts
+        run: shellcheck entrypoint.sh tests/*.sh
 
       - name: Hadolint Dockerfile
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: Dockerfile
 
   test:
-    name: Smoke Test
+    name: Test
     needs: lint
     runs-on: ubuntu-latest
     permissions:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: Run entrypoint unit tests
+        run: ./tests/test_entrypoint.sh
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build test image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           load: true
@@ -71,46 +74,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Run smoke tests
-        run: |
-          set -euo pipefail
-
-          # Default CMD and flag shorthand
-          docker run --rm autossh:test
-          docker run --rm autossh:test -V
-
-          # Included utilities
-          docker run --rm autossh:test ssh -V
-          docker run --rm autossh:test ip -V
-          docker run --rm autossh:test ping -V
-
-          # ENTRYPOINT_EXEC natural sorting, multiline, and case-insensitive base64 redaction
-          output="$(docker run --rm \
-            -e ENTRYPOINT_EXEC_10='echo tenth' \
-            -e ENTRYPOINT_EXEC_2='echo second' \
-            -e ENTRYPOINT_EXEC_1=$'echo first-1\necho first-2' \
-            -e ENTRYPOINT_EXEC_3='echo c2VjcmV0 | base64 -d >/dev/null' \
-            -e ENTRYPOINT_EXEC_4='echo BASE64_TEST >/dev/null' \
-            autossh:test echo main-ok)"
-          echo "${output}"
-          grep -q "first-1" <<< "${output}"
-          grep -q "first-2" <<< "${output}"
-          grep -q "command redacted because 'base64' found" <<< "${output}"
-          grep -q "main-ok" <<< "${output}"
-          ! grep -q "c2VjcmV0" <<< "${output}"
-          ! grep -q "BASE64_TEST" <<< "${output}"
-
-          # Legacy PRE_COMMAND backwards compatibility
-          legacy_output="$(docker run --rm \
-            -e PRE_COMMAND_01='echo legacy-ok' \
-            autossh:test echo main-ok)"
-          echo "${legacy_output}"
-          grep -q "deprecated: use ENTRYPOINT_EXEC_\*" <<< "${legacy_output}"
-          grep -q "legacy-ok" <<< "${legacy_output}"
-
-          # Verify main command runs as PID 1 via exec
-          pid="$(docker run --rm autossh:test bash -c 'echo $$')"
-          test "${pid}" = "1"
+      - name: Run container integration tests
+        run: ./tests/test_container.sh autossh:test
 
   publish:
     name: Build & Publish
@@ -120,16 +85,15 @@ jobs:
     permissions:
       contents: read
       packages: write
-      id-token: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Determine target image repositories
         id: repos
@@ -153,7 +117,7 @@ jobs:
           } >> "${GITHUB_OUTPUT}"
 
       - name: Log in to GitHub Container Registry (ghcr.io)
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -161,28 +125,30 @@ jobs:
 
       - name: Log in to Docker Hub (optional)
         if: steps.repos.outputs.has_dockerhub == 'true'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_PASSWORD }}
 
       - name: Extract Docker metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ steps.repos.outputs.images }}
           tags: |
             type=ref,event=branch
+            type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=sha,prefix=sha-
 
       - name: Build and push multi-arch image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: ${{ env.PLATFORMS }}
           pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -196,8 +162,11 @@ jobs:
           sbom: true
 
       - name: Update Docker Hub repository description
-        if: steps.repos.outputs.has_dockerhub == 'true'
-        uses: peter-evans/dockerhub-description@v4
+        if: >-
+          steps.repos.outputs.has_dockerhub == 'true' &&
+          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) &&
+          github.event_name != 'schedule'
+        uses: peter-evans/dockerhub-description@v5
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN || secrets.DOCKERHUB_PASSWORD }}

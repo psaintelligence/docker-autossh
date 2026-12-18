@@ -24,13 +24,15 @@ Published multi-arch (`linux/amd64`, `linux/arm64`) images are available from bo
 Arguments starting with `-` are automatically passed to `autossh`, or you can specify `autossh` (or any other command such as `ssh` or `bash`) explicitly.
 
 ```shell
-docker run --rm \
-  -e AUTOSSH_GATETIME=0 \
-  -v ~/.ssh/id_ed25519:/root/.ssh/id_ed25519:ro \
-  ghcr.io/threatpatrols/autossh \
-  -M 0 -N -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
-  -L 0.0.0.0:8080:127.0.0.1:80 \
-  user@example.com
+# Exit with autossh help
+docker run --rm ghcr.io/threatpatrols/autossh:latest
+```
+
+```shell
+# Create autossh tunnel from remote:tcp80 to local:tcp8080
+docker run --rm -p 8080:8080 -v ~/.ssh/id_ed25519:/root/.ssh/id_ed25519:ro \
+  ghcr.io/threatpatrols/autossh:latest \
+  -N -L 0.0.0.0:8080:127.0.0.1:80 -o StrictHostKeyChecking=accept-new user@example.com
 ```
 
 ### Entrypoint Command Injection (`ENTRYPOINT_EXEC_*`)
@@ -49,7 +51,7 @@ docker run --rm \
   -e ENTRYPOINT_EXEC_01='ip route add 10.10.10.0/24 via 172.17.10.1' \
   -e ENTRYPOINT_EXEC_02='ip route show' \
   -e ENTRYPOINT_EXEC_03='ping -c5 10.10.10.10' \
-  ghcr.io/threatpatrols/autossh -M 0 -T user@10.10.10.10
+  ghcr.io/threatpatrols/autossh -o StrictHostKeyChecking=accept-new -T user@10.10.10.10
 ```
 
 ### Docker Compose Example
@@ -88,7 +90,7 @@ services:
 | `AUTOSSH_POLL` | Connection poll interval in seconds (default `600`). |
 | `AUTOSSH_LOGLEVEL` | Syslog level (`0`–`7`). |
 
-## Building Locally
+## Building & Testing Locally
 
 ```shell
 docker build \
@@ -96,6 +98,13 @@ docker build \
   --build-arg COMMIT_HASH="$(git rev-parse --short HEAD)" \
   --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   -t ghcr.io/threatpatrols/autossh:local .
+```
+
+Run the unit and container integration tests:
+
+```shell
+./tests/run.sh
+./tests/test_entrypoint.sh
 ```
 
 ## Source / Registries
@@ -109,3 +118,7 @@ docker build \
 - Project: https://www.harding.motd.ca/autossh/
 - Docs: https://www.harding.motd.ca/autossh/README.txt
 - Source: https://github.com/Autossh/autossh
+
+## License
+
+MIT License — see [LICENSE](https://github.com/threatpatrols/docker-autossh/blob/main/LICENSE) for details.

@@ -31,9 +31,10 @@ LABEL org.opencontainers.image.title="Docker AutoSSH" \
       org.opencontainers.image.authors="Nicholas de Jong <ndejong@threatpatrols.com>" \
       org.opencontainers.image.source="https://github.com/threatpatrols/docker-autossh" \
       org.opencontainers.image.url="https://github.com/threatpatrols/docker-autossh" \
+      org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${COMMIT_REF}" \
       org.opencontainers.image.revision="${COMMIT_HASH}" \
       org.opencontainers.image.created="${BUILD_DATE}"
 
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["autossh", "-V"]
+CMD ["autossh"]
