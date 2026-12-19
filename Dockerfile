@@ -6,7 +6,6 @@ FROM debian:stable-slim
 # Install autossh and networking utilities
 # hadolint ignore=DL3008
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
-    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     rm -f /etc/apt/apt.conf.d/docker-clean && \
     export DEBIAN_FRONTEND=noninteractive && \
     apt-get update && \
@@ -15,7 +14,8 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
         autossh \
         iproute2 \
         iputils-ping && \
-    apt-get autoremove -y
+    apt-get autoremove -y && \
+    rm -rf /var/lib/apt/lists/*
 
 COPY --chmod=0755 entrypoint.sh /entrypoint.sh
 
