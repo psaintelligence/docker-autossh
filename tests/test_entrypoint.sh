@@ -130,6 +130,7 @@ else
 fi
 
 # 8. exec replaces shell process (PID preserved)
+# shellcheck disable=SC2016
 pids="$(env -i PATH="${CLEAN_PATH}" bash -c 'echo $$; exec "$1" bash -c "echo \$\$"' _ "${ENTRYPOINT}")"
 before_pid="$(sed -n '1p' <<< "${pids}")"
 after_pid="$(sed -n '2p' <<< "${pids}")"
