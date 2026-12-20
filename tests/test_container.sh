@@ -152,5 +152,13 @@ nonroot_out="$(docker run --rm --user 65534:65534 \
 assert_contains "non-root user runs ENTRYPOINT_EXEC" "${nonroot_out}" "nonroot-exec"
 assert_contains "non-root user runs autossh" "${nonroot_out}" "autossh"
 
+# 10. HEALTHCHECK metadata is present
+hc="$(docker inspect --format '{{if .Config.Healthcheck}}{{.Config.Healthcheck.Test}}{{else}}none{{end}}' "${IMAGE}")"
+if [[ "${hc}" != "none" ]]; then
+  pass "HEALTHCHECK is configured"
+else
+  fail "HEALTHCHECK is configured" "expected Healthcheck to be set"
+fi
+
 printf '\nContainer integration tests: %d passed, %d failed\n' "${PASSED}" "${FAILED}"
 [[ "${FAILED}" -eq 0 ]]

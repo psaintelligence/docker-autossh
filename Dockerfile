@@ -38,5 +38,8 @@ LABEL org.opencontainers.image.title="Docker AutoSSH" \
       org.opencontainers.image.revision="${COMMIT_HASH}" \
       org.opencontainers.image.created="${BUILD_DATE}"
 
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD ["sh", "-c", "if [ \"$(cat /proc/1/comm 2>/dev/null)\" = 'autossh' ]; then grep -qx ssh /proc/[0-9]*/comm 2>/dev/null; else test -d /proc/1; fi"]
+
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["autossh"]

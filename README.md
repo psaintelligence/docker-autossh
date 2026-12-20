@@ -73,7 +73,7 @@ services:
 
 ### Entrypoint Command Injection (`ENTRYPOINT_EXEC_*`)
 
-Environment variables prefixed with `ENTRYPOINT_EXEC` are sorted in natural version order (`LC_ALL=C sort -V`) and executed via `bash -c` before `exec` hands off to the main command. Commands containing `base64` (case-insensitive) are redacted in container logs.
+Environment variables prefixed with `ENTRYPOINT_EXEC` are sorted in natural version order (`LC_ALL=C sort -V`) and executed via `bash -c` before `exec` hands off to the main command. Commands containing `base64` (case-insensitive) are redacted in container logs (arbitrary secrets that do not contain `base64` are not redacted).
 
 > **Warning:** Only use `ENTRYPOINT_EXEC_*` in trusted environments — it executes arbitrary shell commands inside the container.
 >
