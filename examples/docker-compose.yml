@@ -1,0 +1,22 @@
+services:
+  autossh:
+    image: ghcr.io/psaintelligence/autossh:latest  # or psaintelligence/autossh:latest
+    restart: unless-stopped
+    environment:
+      AUTOSSH_GATETIME: "0"
+    volumes:
+      - ./id_ed25519:/root/.ssh/id_ed25519:ro
+      - ./known_hosts:/root/.ssh/known_hosts:ro
+    ports:
+      - "8080:8080"
+    command:
+      - "-M"
+      - "0"
+      - "-N"
+      - "-o"
+      - "ServerAliveInterval=30"
+      - "-o"
+      - "ServerAliveCountMax=3"
+      - "-L"
+      - "0.0.0.0:8080:127.0.0.1:80"
+      - "user@example.com"

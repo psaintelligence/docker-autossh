@@ -42,6 +42,8 @@ docker run --rm -p 8080:8080 \
 
 ### Docker Compose Example
 
+See [`examples/docker-compose.yml`](examples/docker-compose.yml):
+
 ```yaml
 services:
   autossh:
