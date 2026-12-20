@@ -1,5 +1,15 @@
-.idea/
-.vscode/
-.DS_Store
+# Local development
+/_dev/
+
+# IDE
+/.idea/
+/.vscode/
 *.swp
-dev/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs and temp
+*.log
+*.tmp

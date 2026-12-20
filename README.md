@@ -127,6 +127,17 @@ cosign verify ghcr.io/psaintelligence/autossh:latest \
 | `BUILD_DATE` | `unknown` | OCI `org.opencontainers.image.created` label |
 
 ```shell
+make build      # Build local image with Git/date OCI labels
+make lint       # Run Hadolint, ShellCheck, compose, and README checks
+make test-unit  # Run entrypoint unit tests only (no Docker required)
+make test       # Run unit and container integration tests
+make scan       # Run Trivy vulnerability scan (HIGH,CRITICAL)
+make check      # Run lint, test, and scan
+```
+
+Or run the underlying commands directly:
+
+```shell
 docker build \
   --build-arg COMMIT_REF=local \
   --build-arg COMMIT_HASH="$(git rev-parse --short HEAD)" \
