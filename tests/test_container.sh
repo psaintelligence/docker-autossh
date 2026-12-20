@@ -93,11 +93,13 @@ assert_eq "/var/lib/apt/lists has no leftover files" "${apt_files}" ""
 
 # 4. OCI image labels
 label_title="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.title"}}' "${IMAGE}")"
+label_vendor="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.vendor"}}' "${IMAGE}")"
 label_license="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' "${IMAGE}")"
 label_source="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.source"}}' "${IMAGE}")"
 assert_eq "OCI label title is set" "${label_title}" "Docker AutoSSH"
+assert_eq "OCI label vendor is PSA Intelligence" "${label_vendor}" "PSA Intelligence"
 assert_eq "OCI label licenses is MIT" "${label_license}" "MIT"
-assert_eq "OCI label source is set" "${label_source}" "https://github.com/threatpatrols/docker-autossh"
+assert_eq "OCI label source is set" "${label_source}" "https://github.com/psaintelligence/docker-autossh"
 
 # 5. ENTRYPOINT_EXEC natural sorting, multiline, empty var skip, and base64 redaction + execution
 out="$(docker run --rm \

@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # https://hub.docker.com/_/debian/tags
-FROM debian:stable-slim
+FROM docker.io/library/debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 
 # Install autossh and networking utilities
 # hadolint ignore=DL3008
@@ -27,10 +27,12 @@ ARG BUILD_DATE="unknown"
 # Standard OCI image labels
 # https://github.com/opencontainers/image-spec/blob/main/annotations.md
 LABEL org.opencontainers.image.title="Docker AutoSSH" \
-      org.opencontainers.image.description="AutoSSH container image with optional ENTRYPOINT_EXEC environment variable injection" \
-      org.opencontainers.image.authors="Nicholas de Jong <ndejong@threatpatrols.com>" \
-      org.opencontainers.image.source="https://github.com/threatpatrols/docker-autossh" \
-      org.opencontainers.image.url="https://github.com/threatpatrols/docker-autossh" \
+      org.opencontainers.image.description="Minimal Debian AutoSSH container with optional ENTRYPOINT_EXEC command injection and networking utilities" \
+      org.opencontainers.image.authors="Nicholas de Jong <ndejong@psaintelligence.ai>" \
+      org.opencontainers.image.vendor="PSA Intelligence" \
+      org.opencontainers.image.source="https://github.com/psaintelligence/docker-autossh" \
+      org.opencontainers.image.url="https://github.com/psaintelligence/docker-autossh" \
+      org.opencontainers.image.documentation="https://github.com/psaintelligence/docker-autossh#readme" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${COMMIT_REF}" \
       org.opencontainers.image.revision="${COMMIT_HASH}" \

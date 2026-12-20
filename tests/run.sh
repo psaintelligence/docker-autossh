@@ -5,8 +5,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-IMAGE="${IMAGE:-autossh:test}"
-BUILD=true
+if [[ -n "${TEST_IMAGE:-}" ]]; then
+  IMAGE="${TEST_IMAGE}"
+  BUILD=false
+else
+  IMAGE="${IMAGE:-autossh:test}"
+  BUILD=true
+fi
 
 for arg in "$@"; do
   case "${arg}" in
@@ -15,7 +20,8 @@ for arg in "$@"; do
       ;;
     -h|--help)
       printf 'Usage: %s [--no-build]\n' "$0"
-      printf '  IMAGE=<tag>  Docker image tag to build/test (default: autossh:test)\n'
+      printf '  TEST_IMAGE=<tag>  Pre-built Docker image tag to test (implies --no-build)\n'
+      printf '  IMAGE=<tag>       Docker image tag to build/test (default: autossh:test)\n'
       exit 0
       ;;
     *)
