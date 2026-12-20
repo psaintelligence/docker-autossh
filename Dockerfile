@@ -28,7 +28,7 @@ ARG BUILD_DATE="unknown"
 # https://github.com/opencontainers/image-spec/blob/main/annotations.md
 LABEL org.opencontainers.image.title="Docker AutoSSH" \
       org.opencontainers.image.description="Minimal Debian AutoSSH container with optional ENTRYPOINT_EXEC command injection and networking utilities" \
-      org.opencontainers.image.authors="Nicholas de Jong <ndejong@psaintelligence.ai>" \
+      org.opencontainers.image.authors="Nicholas de Jong <ndejong@psaintelligence.com>" \
       org.opencontainers.image.vendor="PSA Intelligence" \
       org.opencontainers.image.source="https://github.com/psaintelligence/docker-autossh" \
       org.opencontainers.image.url="https://github.com/psaintelligence/docker-autossh" \
